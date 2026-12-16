@@ -1,0 +1,23 @@
+"""Writes one face of a font file or collection as a font of its own.
+Usage: font-face <font> <index> <output>"""
+import struct, sys
+
+data = open(sys.argv[1], "rb").read()
+index = int(sys.argv[2]) & 0xFFFF
+start = 0
+if data[:4] == b"ttcf":
+    count = struct.unpack(">I", data[8:12])[0]
+    start = struct.unpack(">I", data[12 + 4 * (index if index < count else 0):][:4])[0]
+tables = struct.unpack(">H", data[start + 4:start + 6])[0]
+head = data[start:start + 12]
+records, body, at = [], [], 12 + 16 * tables
+for i in range(tables):
+    tag, checksum, offset, length = struct.unpack(">4sIII", data[start + 12 + 16 * i:][:16])
+    chunk = data[offset:offset + length]
+    if len(chunk) != length:
+        sys.exit("truncated font")
+    records.append(struct.pack(">4sIII", tag, checksum, at, length))
+    chunk += b"\0" * (-length % 4)
+    body.append(chunk)
+    at += len(chunk)
+open(sys.argv[3], "wb").write(head + b"".join(records) + b"".join(body))

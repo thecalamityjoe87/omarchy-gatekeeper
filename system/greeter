@@ -1,0 +1,38 @@
+#!/bin/bash
+# The login screen, as greetd runs it for the greeter user named in $1's place
+# by Omarchy's own greeter, which this follows (default/splash/greeter). If this
+# one can't run, Omarchy's takes over.
+
+here=/usr/local/share/omarchy-gatekeeper
+splash=/usr/share/omarchy/default/splash
+
+user=${1:-}
+if [[ -z $user ]] || ! getent passwd "$user" >/dev/null; then
+  user=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1; exit }')
+fi
+export OMARCHY_GREETER_USER=$user
+
+while IFS='=' read -r key value; do
+  case $key in
+    XKBLAYOUT | XKBVARIANT) export "OMARCHY_SPLASH_$key=$value" ;;
+  esac
+done < <("$splash/layouts" /etc/vconsole.conf)
+
+export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
+[[ -e /run/omarchy-splash-hold/adopt ]] && export AQ_SPLASH_ADOPT=1
+
+# greetd ends the greeter with a signal once a session is to start: pass it on,
+# and don't take it for a failure.
+stopping=0
+trap 'stopping=1; kill -TERM "$child" 2>/dev/null' TERM INT HUP
+systemd-cat --identifier=omarchy-gatekeeper Hyprland --config "$here/greeter.lua" &
+child=$!
+wait "$child"; status=$?
+if (( stopping )); then
+  wait "$child" 2>/dev/null
+  exit 0
+fi
+(( status == 0 )) && exit 0
+
+echo "exited with $status; using Omarchy's login screen" | systemd-cat --identifier=omarchy-gatekeeper --priority=err
+exec "$splash/greeter" "$@"

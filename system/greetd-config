@@ -1,0 +1,8 @@
+#!/bin/sh
+# Writes greetd's configuration with this login screen in place of Omarchy's, from
+# the one omarchy-system-login maintains, each time greetd starts.
+set -e
+mkdir -p /run/omarchy-gatekeeper
+sed 's|^command = "/usr/share/omarchy/default/splash/greeter|command = "/usr/local/share/omarchy-gatekeeper/greeter|' \
+  "${1:-/etc/greetd/config.toml}" > /run/omarchy-gatekeeper/config.toml.new
+mv /run/omarchy-gatekeeper/config.toml.new /run/omarchy-gatekeeper/config.toml

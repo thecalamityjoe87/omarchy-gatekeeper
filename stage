@@ -1,0 +1,14 @@
+#!/bin/bash
+# Puts the login, loading and boot screens together in the folder $1, each with its
+# copy of what it takes from shared/. Outside the plugin's own folder, where Omarchy
+# allows no symlinks.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")"
+out=$1
+boot=(shared/{BootView,Mark,Lock,Eye,Arrow}.qml)
+mkdir -p "$out"/{login,loading,boot}
+cp login/*.qml shared/{SignInScreen,Lock,Eye}.qml "$out/login/"
+cp loading/* "${boot[@]}" LockLook.qml "$out/loading/"
+cp boot/* "${boot[@]}" "$out/boot/"
+# What the loading screen takes the theme from: the shell installed with Omarchy.
+for d in Commons Ui; do ln -sfn "/usr/share/omarchy/shell/$d" "$out/loading/$d"; done

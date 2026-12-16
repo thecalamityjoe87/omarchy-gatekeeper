@@ -1,0 +1,17 @@
+#!/bin/bash
+# Back to Omarchy's boot, loading and login screens, from the next boot. Run with
+# sudo, or through the plugin's ./uninstall, which puts back the lock screen too.
+set -e
+root=${ROOT_DIR:-}
+[[ -n $root ]] || (( EUID == 0 )) || { echo "Run this with sudo" >&2; exit 1; }
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+export OMARCHY_PATH=/usr/share/omarchy
+rm -f "$root/etc/systemd/system/greetd.service.d/50-omarchy-gatekeeper.conf"
+[[ -n $root ]] || systemctl daemon-reload
+hook=$root/etc/initcpio/install/omarchy-gatekeeper conf=$root/etc/mkinitcpio.conf.d/zz-omarchy-gatekeeper.conf
+if [[ -e $hook || -e $conf ]]; then
+  rm -f "$conf" "$hook"
+  [[ -n $root ]] || omarchy-boot-rebuild
+fi
+rm -rf "$root/usr/local/share/omarchy-gatekeeper" "$root/var/lib/omarchy-gatekeeper" "$root/run/omarchy-gatekeeper"
+echo "Omarchy's boot, loading and login screens are back from the next boot."

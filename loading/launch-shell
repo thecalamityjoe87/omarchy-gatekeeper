@@ -1,0 +1,5 @@
+#!/bin/bash
+# Omarchy's omarchy-launch-shell, run as it is installed but for the loading screen
+# it starts. An Omarchy that words that line differently starts its own.
+stock=$(command -v omarchy-launch-shell) || stock=/usr/bin/omarchy-launch-shell
+exec bash <(sed 's|quickshell -n -p "$OMARCHY_PATH/shell/startup-cover.qml"|/usr/local/share/omarchy-gatekeeper/loading/start|' "$stock")

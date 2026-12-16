@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the wallpaper and avatar for the login screen
+
+[Path]
+PathChanged=%h/.local/state/omarchy/current
+PathChanged=%h/.face
+
+[Install]
+WantedBy=paths.target

@@ -1,0 +1,48 @@
+#!/bin/bash
+# The part of ./install that needs root: $1 is the plugin, $2 what ./stage made of
+# it, $3 the user, and $4 "no-boot" to leave the boot screen alone.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+export OMARCHY_PATH=/usr/share/omarchy
+src=$1 build=$2 owner=$3 boot=${4:-} root=${ROOT_DIR:-}
+dest=$root/usr/local/share/omarchy-gatekeeper data=$root/var/lib/omarchy-gatekeeper
+id "$owner" >/dev/null
+
+# A way back for all of it, before anything changes.
+if [[ -z $root ]]; then
+  omarchy-snapshot create "Before Gatekeeper" || echo "No snapshot was made; going on without one." >&2
+fi
+
+install -d -m 0755 "$dest"/{login,loading,boot} "$root"/etc/{systemd/system/greetd.service.d,initcpio/install,mkinitcpio.conf.d}
+for f in greeter greetd-config uninstall; do install -m 0755 "$src/system/$f" "$dest/$f"; done
+install -m 0644 "$src/system/greeter.lua" "$dest/greeter.lua"
+rm -rf "$dest"/{login,loading,boot}/*
+for f in greeter LoginView LoginState LoginLook Layouts SplashColors SignInScreen Lock Eye; do install -m 0644 "$build/login/$f.qml" "$dest/login/$f.qml"; done
+for f in shell BootView Mark Lock Eye Arrow; do install -m 0644 "$build/loading/$f.qml" "$dest/loading/$f.qml"; done
+install -m 0644 "$build/loading/hyprland.lua" "$dest/loading/hyprland.lua"
+for f in start launch-shell; do install -m 0755 "$build/loading/$f" "$dest/loading/$f"; done
+for d in Commons Ui; do ln -sfn "/usr/share/omarchy/shell/$d" "$dest/loading/$d"; done
+for f in Splash BootView Mark Lock Eye Arrow; do install -m 0644 "$build/boot/$f.qml" "$dest/boot/$f.qml"; done
+install -m 0644 "$build/boot/known" "$build/boot/font-face" "$dest/boot/"
+
+install -d -m 0755 -o "$owner" -g "$owner" "$data"
+install -m 0644 -o "$owner" -g "$owner" "$build/look.json" "$data/look.json"
+[[ ! -s $build/scales || -e $data/scales ]] || install -m 0644 -o "$owner" -g "$owner" "$build/scales" "$data/scales"
+
+# Last, so greetd is only pointed here once everything is in place.
+install -m 0644 "$src/system/50-omarchy-gatekeeper.conf" "$root/etc/systemd/system/greetd.service.d/50-omarchy-gatekeeper.conf"
+[[ -n $root ]] || systemctl daemon-reload
+
+if [[ $boot == no-boot || ! -e /etc/initcpio/install/omarchy-splash ]]; then
+  echo "Leaving the boot screen as it is."
+  exit 0
+fi
+hook=$root/etc/initcpio/install/omarchy-gatekeeper conf=$root/etc/mkinitcpio.conf.d/zz-omarchy-gatekeeper.conf
+install -m 0644 "$build/boot/install-hook" "$hook"
+install -m 0644 "$build/boot/mkinitcpio.conf" "$conf"
+[[ -z $root ]] || exit 0
+if ! omarchy-boot-rebuild; then
+  rm -f "$hook" "$conf"
+  echo "The boot image could not be rebuilt; the one there was is still in use, and the boot screen is left as it was." >&2
+  exit 3
+fi

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Opens the login screen in a window, with a pretend password check ("test").
+set -e
+out=${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-gatekeeper-preview
+"$(dirname "$(realpath "$0")")/stage" "$out"
+exec quickshell --path "$out/login/preview.qml"

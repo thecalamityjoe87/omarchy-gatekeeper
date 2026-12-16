@@ -1,0 +1,19 @@
+#!/bin/bash
+# Puts back the boot, loading, login and lock screens there were before ./install.
+# The plugin's folder stays: omarchy plugin remove thecalamityjoe87.gatekeeper
+set -uo pipefail
+plugin=thecalamityjoe87.gatekeeper
+previous=$(cat ~/.local/state/omarchy-gatekeeper/previous-lock 2>/dev/null)
+if [[ -n $previous && -d ~/.config/omarchy/plugins/$previous ]]; then
+  omarchy plugin enable "$previous"
+else
+  omarchy plugin disable "$plugin"
+fi
+sed -i '\|omarchy-gatekeeper/loading/hyprland.lua|d' ~/.config/hypr/hyprland.lua
+systemctl --user disable --now omarchy-gatekeeper-sync.path omarchy-gatekeeper-sync.service
+rm -f ~/.config/systemd/user/omarchy-gatekeeper-sync.{service,path} ~/.local/bin/omarchy-gatekeeper-sync ~/.config/omarchy/hooks/theme-set.d/20-omarchy-gatekeeper
+rm -rf ~/.local/state/omarchy-gatekeeper
+systemctl --user daemon-reload
+if [[ -t 0 ]]; then sudo /usr/local/share/omarchy-gatekeeper/uninstall; else pkexec /usr/local/share/omarchy-gatekeeper/uninstall; fi
+omarchy-theme-set-splash
+omarchy restart shell

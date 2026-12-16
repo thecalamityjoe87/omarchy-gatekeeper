@@ -1,0 +1,5 @@
+#!/bin/bash
+# The loading screen, or Omarchy's own where this one can't start.
+here=$(dirname "$(realpath "$0")")
+quickshell -n -p "$here/shell.qml" && exit 0
+exec quickshell -n -p "${OMARCHY_PATH:-/usr/share/omarchy}/shell/startup-cover.qml"

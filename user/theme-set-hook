@@ -1,0 +1,16 @@
+#!/bin/bash
+# The boot unlock in the desktop's own colors, as the login, lock and loading
+# screens are. Omarchy has just written a theme's splash_* colors instead, where it
+# has any; for every other theme this changes nothing.
+declare -A color=()
+while IFS=$'\t' read -r key value; do
+  value=${value#\#}
+  color[$key]=${value,,}
+done < <(omarchy-theme-color --all)
+new=()
+for key in background foreground accent red; do
+  [[ ${color[$key]:-} =~ ^[0-9a-f]{6}$ ]] || exit 0
+  new+=("${color[$key]}")
+done
+now=$(sed -n 's/^[a-z]*=#//p' /var/lib/omarchy/login/colors 2>/dev/null | head -n 4 | tr '\n' ' ')
+[[ $now == "${new[*]} " ]] || omarchy-theme-set-splash-colors "${new[@]}"

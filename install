@@ -1,0 +1,78 @@
+#!/bin/bash
+# Adds the matching boot, loading and login screens to the lock screen, which is the
+# plugin itself. ./uninstall undoes all of it. --no-boot leaves the boot screen, and
+# so the boot image, alone.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")"
+plugin=thecalamityjoe87.gatekeeper
+state=~/.local/state/omarchy-gatekeeper
+boot=""
+case ${1:-} in
+  "") ;;
+  --no-boot) boot=no-boot ;;
+  *) echo "Usage: ./install [--no-boot]" >&2; exit 2 ;;
+esac
+(( EUID != 0 )) || { echo "Run this as yourself; it asks for your password when it needs it" >&2; exit 1; }
+[[ $PWD == "$(realpath ~/.config/omarchy/plugins)/$plugin" ]] || { echo "Add this with: omarchy plugin add https://github.com/thecalamityjoe87/omarchy-gatekeeper.git" >&2; exit 1; }
+for needed in omarchy-plugin-enable omarchy-boot-rebuild quickshell greetd jq magick; do
+  command -v "$needed" >/dev/null || { echo "This needs $needed, which comes with a current Omarchy" >&2; exit 1; }
+done
+
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+./stage "$build"
+QT_QPA_PLATFORM=offscreen timeout 15 quickshell -n -p "$build/loading/look.qml" 2>&1 | sed -n 's/.*LOOK \({.*}\).*/\1/p' | tail -n 1 >"$build/look.json" || true
+jq -e .fontFamily "$build/look.json" >/dev/null || { echo "Can't read the theme from the Omarchy shell" >&2; exit 1; }
+hyprctl monitors -j 2>/dev/null | jq -r '.[] | "\(.name) \(.scale * 100 | round / 100)"' >"$build/scales" || true
+
+cmd=(/bin/bash "$PWD/system/install-root" "$PWD" "$build" "$USER" $boot)
+status=0
+if [[ -t 0 ]]; then
+  sudo "${cmd[@]}" || status=$?
+else
+  omarchy-shell -q omarchy.polkit expect "${cmd[*]}" "Gatekeeper is installing its boot, loading and login screens" || true
+  pkexec "${cmd[@]}" || status=$?
+fi
+# 3: everything but the boot screen went in.
+(( status == 0 || status == 3 )) || exit "$status"
+
+install -D -m 0755 user/omarchy-gatekeeper-sync ~/.local/bin/omarchy-gatekeeper-sync
+install -D -m 0644 -t ~/.config/systemd/user user/omarchy-gatekeeper-sync.{service,path}
+systemctl --user daemon-reload
+systemctl --user enable --now omarchy-gatekeeper-sync.path
+systemctl --user enable omarchy-gatekeeper-sync.service
+systemctl --user start omarchy-gatekeeper-sync.service
+
+install -D -m 0755 user/theme-set-hook ~/.config/omarchy/hooks/theme-set.d/20-omarchy-gatekeeper
+bash ~/.config/omarchy/hooks/theme-set.d/20-omarchy-gatekeeper || true
+
+# The loading screen: one line ahead of Omarchy's defaults, which does nothing once
+# the file it names is gone.
+hypr=~/.config/hypr/hyprland.lua
+line='pcall(dofile, "/usr/local/share/omarchy-gatekeeper/loading/hyprland.lua") -- the loading screen of Gatekeeper'
+if ! grep -qF omarchy-gatekeeper/loading "$hypr"; then
+  if grep -qF 'require("default.hypr.omarchy")' "$hypr"; then
+    cp "$hypr" "$hypr.bak.$(date +%s)"
+    awk -v line="$line" 'index($0, "require(\"default.hypr.omarchy\")") == 1 && !done { print line; done = 1 } { print }' "$hypr" >"$hypr.new"
+    cat "$hypr.new" >"$hypr"
+    rm "$hypr.new"
+  else
+    echo "hyprland.lua doesn't load Omarchy's defaults; the loading screen is left as it was" >&2
+  fi
+fi
+
+# The lock screen, noting which plugin it takes over from, if any.
+mkdir -p "$state"
+shell=~/.config/omarchy/shell.json
+if [[ -f $shell ]] && ! jq -e --arg id "$plugin" 'any(.plugins[]?; .id == $id)' "$shell" >/dev/null; then
+  cp "$shell" "$shell.bak.$(date +%s)"
+  for id in $(jq -r '.plugins[]?.id' "$shell"); do
+    manifest=~/.config/omarchy/plugins/$id/manifest.json
+    [[ -f $manifest ]] && jq -e '.omarchy.clonedFrom == "omarchy.lock"' "$manifest" >/dev/null && echo "$id" >"$state/previous-lock"
+  done
+fi
+omarchy-shell shell rescanPlugins || true
+sleep 1
+omarchy plugin enable "$plugin"
+omarchy restart shell
+exit "$status"

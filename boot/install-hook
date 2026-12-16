@@ -1,0 +1,66 @@
+#!/bin/bash
+# mkinitcpio hook: puts the matching boot unlock (Splash.qml, BootView.qml) in the
+# boot image, after Omarchy's own omarchy-splash hook has put that one there.
+#
+# Omarchy's stays in the image, untouched, and shows if this one can't start. What
+# takes and checks the password is Omarchy's either way. This only goes in beside
+# the versions of those files it was written for (known): when an update changes
+# them, the image gets Omarchy's splash alone until this is updated too. Nothing
+# here can fail the image.
+
+build() {
+  gatekeeper_splash || warning "omarchy-gatekeeper: keeping Omarchy's own boot splash"
+  return 0
+}
+
+gatekeeper_splash() {
+  local here=${GATEKEEPER_DIR:-/usr/local/share/omarchy-gatekeeper} data=${GATEKEEPER_ASSETS:-/var/lib/omarchy-gatekeeper}
+  local stock=/usr/share/omarchy/default/splash ui=/usr/lib/omarchy-splash/ui-gatekeeper
+  local file family found font index tmp
+
+  [[ " ${HOOKS[*]} " == *" omarchy-splash "* && -d $here/boot ]] || return 1
+  if ! (cd "$stock" && sha256sum --status -c "$here/boot/known") 2>/dev/null; then
+    warning "omarchy-gatekeeper: Omarchy's boot splash has changed since this was written"
+    return 1
+  fi
+  for file in Splash BootView Mark Lock Eye Arrow; do [[ -s $here/boot/$file.qml ]] || return 1; done
+
+  tmp=$(mktemp -d) || return 1
+  # ui-launch, trying this one first. Omarchy's follows if it never got a window up.
+  if ! awk '
+    /^quickshell --path \/usr\/lib\/omarchy-splash\/ui >>/ {
+      print "quickshell --path /usr/lib/omarchy-splash/ui-gatekeeper >>/run/omarchy-splash/ui.log 2>&1"
+      print "if [ ! -e /run/omarchy-splash/ready ] && [ ! -e /run/omarchy-splash/dismissed ] && [ ! -e /run/omarchy-splash/stopping ]; then"
+      print "  " $0; print "fi"; n++; next
+    } { print } END { exit n != 1 }' "$stock/ui-launch" >"$tmp/ui-launch"; then
+    rm -rf "$tmp"
+    return 1
+  fi
+
+  # The font the desktop is drawn in. The name is the user's to set, so it is only
+  # ever looked up, among the system's own fonts. Out of a collection, the one face.
+  family=$(python3 -Ic 'import json, sys; print(json.load(open(sys.argv[1]))["fontFamily"])' "$data/look.json" 2>/dev/null) || family=""
+  if [[ $family =~ ^[A-Za-z0-9\ ._+-]{1,80}$ ]]; then
+    found=$(fc-match -f '%{index} %{file}' "$family:style=Regular" 2>/dev/null) || found=""
+    index=${found%% *} font=${found#* }
+    if [[ $font == /usr/share/fonts/* || $font == /usr/local/share/fonts/* ]] && [[ -f $font ]]; then
+      python3 -I "$here/boot/font-face" "$font" "${index:-0}" "$tmp/font" 2>/dev/null || rm -f "$tmp/font"
+    fi
+  fi
+  [[ -s $tmp/font ]] || warning "omarchy-gatekeeper: no font file for '$family'; the boot unlock uses Noto Sans Mono"
+
+  for file in shell Password Layouts SplashColors; do add_file "$stock/ui/$file.qml" "$ui/$file.qml" 644; done
+  for file in Splash BootView Mark Lock Eye Arrow; do add_file "$here/boot/$file.qml" "$ui/$file.qml" 644; done
+  [[ ! -s $tmp/font ]] || add_file "$tmp/font" "$ui/font" 644
+  if [[ -f $data/scales ]]; then
+    grep -aE '^[A-Za-z0-9-]{1,40} [0-9.]{1,6}$' "$data/scales" | head -n 16 >"$tmp/scales" || true
+    add_file "$tmp/scales" "$ui/scales" 644
+  fi
+  # Last: until this is in place the image starts Omarchy's.
+  add_file "$tmp/ui-launch" /usr/lib/omarchy-splash/ui-launch 755
+  rm -rf "$tmp"
+}
+
+help() {
+  echo "Gives Omarchy's boot unlock the look of the login and lock screens. Goes after omarchy-splash."
+}
