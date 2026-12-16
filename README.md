@@ -87,6 +87,9 @@ On the plugin's entry in `~/.config/omarchy/shell.json`:
   Other users of the computer can read that folder.
 - **Font and scale at boot:** these are set when the boot image is built. After changing
   either, run `sudo omarchy-boot-rebuild`. Colors follow your theme without it.
+- **Secure Boot:** with it on, Omarchy can't hand the boot screen a new theme's colors,
+  so it keeps those the boot image was built with. Run `sudo omarchy-boot-rebuild` after
+  changing theme to update them.
 - **Tokyo Night:** the boot screen takes the theme's blue, like the other screens, not
   the green Omarchy gives it there.
 - **Language and clock:** the boot and login screens are in English, and the clock is

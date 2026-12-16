@@ -35,8 +35,9 @@ Item {
   readonly property color dim: Qt.tint(look.background, Qt.alpha(look.foreground, 0.66))
   // Opaque, since the drawings are cut out in it.
   readonly property color panel: Qt.tint(look.background, Qt.alpha(look.foreground, 0.04))
-  // Text on the accent: whichever of the theme's two is further from it.
-  readonly property color onAccent: {
+  // For what is drawn on the accent (not "onAccent", which beside `accent` QML takes
+  // for a signal handler): whichever of the theme's two is further from it.
+  readonly property color accentInk: {
     const light = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
     const bg = Qt.color(look.background), fg = Qt.color(look.foreground), a = light(accent)
     return Math.abs(light(bg) - a) >= Math.abs(light(fg) - a) ? bg : fg
@@ -134,7 +135,7 @@ Item {
       Arrow {
         anchors.centerIn: parent
         height: view.px(12)
-        color: submit.ready ? view.onAccent : view.dim
+        color: submit.ready ? view.accentInk : view.dim
       }
       MouseArea { anchors.fill: parent; onClicked: if (submit.ready) view.submitClicked() }
     }

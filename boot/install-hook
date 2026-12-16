@@ -29,6 +29,9 @@ gatekeeper_splash() {
   # ui-launch, trying this one first. Omarchy's follows if it never got a window up.
   if ! awk '
     /^quickshell --path \/usr\/lib\/omarchy-splash\/ui >>/ {
+      print "# With Secure Boot on, nothing hands over the theme from the ESP: as it was when"
+      print "# this image was built, then."
+      print "[ -s /run/omarchy-splash/colors ] || cp /usr/lib/omarchy-splash/ui-gatekeeper/colors /run/omarchy-splash/colors 2>/dev/null"
       print "quickshell --path /usr/lib/omarchy-splash/ui-gatekeeper >>/run/omarchy-splash/ui.log 2>&1"
       print "if [ ! -e /run/omarchy-splash/ready ] && [ ! -e /run/omarchy-splash/dismissed ] && [ ! -e /run/omarchy-splash/stopping ]; then"
       print "  " $0; print "fi"; n++; next
@@ -55,6 +58,10 @@ gatekeeper_splash() {
   if [[ -f $data/scales ]]; then
     grep -aE '^[A-Za-z0-9-]{1,40} [0-9.]{1,6}$' "$data/scales" | head -n 16 >"$tmp/scales" || true
     add_file "$tmp/scales" "$ui/scales" 644
+  fi
+  # The theme's colors, for where the image is started without them (see above).
+  if grep -aE '^(background|foreground|accent|error)=#[0-9a-fA-F]{6}$' "${GATEKEEPER_COLORS:-/var/lib/omarchy/login/colors}" >"$tmp/colors" 2>/dev/null; then
+    add_file "$tmp/colors" "$ui/colors" 644
   fi
   # Last: until this is in place the image starts Omarchy's.
   add_file "$tmp/ui-launch" /usr/lib/omarchy-splash/ui-launch 755
