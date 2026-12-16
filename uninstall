@@ -3,6 +3,18 @@
 # The plugin's folder stays: omarchy plugin remove thecalamityjoe87.gatekeeper
 set -uo pipefail
 plugin=thecalamityjoe87.gatekeeper
+
+# What needs the password first: refused, everything stays as it is.
+system=/usr/local/share/omarchy-gatekeeper/uninstall
+if [[ -e $system ]]; then
+  if [[ -t 0 ]]; then
+    sudo "$system"
+  else
+    omarchy-shell -q omarchy.polkit expect "$system" "Gatekeeper is putting back Omarchy's boot, loading and login screens"
+    pkexec "$system"
+  fi || { echo "Nothing more was changed; run this again to finish" >&2; exit 1; }
+fi
+
 previous=$(cat ~/.local/state/omarchy-gatekeeper/previous-lock 2>/dev/null)
 if [[ -n $previous && -d ~/.config/omarchy/plugins/$previous ]]; then
   omarchy plugin enable "$previous"
@@ -14,6 +26,5 @@ systemctl --user disable --now omarchy-gatekeeper-sync.path omarchy-gatekeeper-s
 rm -f ~/.config/systemd/user/omarchy-gatekeeper-sync.{service,path} ~/.local/bin/omarchy-gatekeeper-sync ~/.config/omarchy/hooks/theme-set.d/20-omarchy-gatekeeper
 rm -rf ~/.local/state/omarchy-gatekeeper
 systemctl --user daemon-reload
-if [[ -t 0 ]]; then sudo /usr/local/share/omarchy-gatekeeper/uninstall; else pkexec /usr/local/share/omarchy-gatekeeper/uninstall; fi
 omarchy-theme-set-splash
 omarchy restart shell

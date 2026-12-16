@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "thecalamityjoe87.gatekeeper",
   "name": "Gatekeeper",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "thecalamityjoe87",
   "license": "MIT",
   "description": "Matching boot, loading, login and lock screens that follow your theme. The lock screen works at once; ./install in the plugin's folder adds the other three.",
