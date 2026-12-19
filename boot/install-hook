@@ -40,6 +40,16 @@ gatekeeper_splash() {
     return 1
   fi
 
+  # shell.qml, saying whether a password is being checked (Splash.qml).
+  if ! awk '
+    { print }
+    /^  property string phase: "splash"$/ { print "  readonly property bool checking: unlock.running"; n++ }
+    /^    id: unlock$/ { u++ }
+    END { exit !(n == 1 && u == 1) }' "$stock/ui/shell.qml" >"$tmp/shell.qml"; then
+    rm -rf "$tmp"
+    return 1
+  fi
+
   # The font the desktop is drawn in. The name is the user's to set, so it is only
   # ever looked up, among the system's own fonts. Out of a collection, the one face.
   family=$(python3 -Ic 'import json, sys; print(json.load(open(sys.argv[1]))["fontFamily"])' "$data/look.json" 2>/dev/null) || family=""
@@ -52,7 +62,8 @@ gatekeeper_splash() {
   fi
   [[ -s $tmp/font ]] || warning "omarchy-gatekeeper: no font file for '$family'; the boot unlock uses Noto Sans Mono"
 
-  for file in shell Password Layouts SplashColors; do add_file "$stock/ui/$file.qml" "$ui/$file.qml" 644; done
+  add_file "$tmp/shell.qml" "$ui/shell.qml" 644
+  for file in Password Layouts SplashColors; do add_file "$stock/ui/$file.qml" "$ui/$file.qml" 644; done
   for file in Splash BootView Mark Lock Eye Arrow; do add_file "$here/boot/$file.qml" "$ui/$file.qml" 644; done
   [[ ! -s $tmp/font ]] || add_file "$tmp/font" "$ui/font" 644
   if [[ -f $data/scales ]]; then

@@ -12,27 +12,25 @@ import qs.Commons as Commons
 ShellRoot {
   id: root
 
-  // Where the boot splash's bar was as it was stopped (default/splash/stop), or
-  // "none" where it showed no bar, and then this shows none. Without either, as
-  // after the login screen, the bar starts empty, as the splash's does after
-  // Enter.
+  // How full the boot splash's logo was as it was stopped (default/splash/stop),
+  // or "none" where it never began to fill. Then, or without either, as after the
+  // login screen, this one starts blank.
   readonly property string splashBar: String(splashProgress.text() || "").trim()
-  readonly property bool barShown: !setupPicture && splashBar !== "none"
 
   // The first login after first-boot setup comes from setup's last frame, not
   // from the splash: the picture setup painted as it finished, which this shows
-  // in place of the logo and bar (omarchy-provision-owner, omarchy-launch-shell).
+  // in place of the logo (omarchy-provision-owner, omarchy-launch-shell).
   readonly property string setupPicture: Quickshell.env("OMARCHY_STARTUP_COVER_IMAGE") || ""
   readonly property real startProgress: Math.min(Math.max(Number(splashBar) || 0, 0), 0.95)
   // Fake progress, as nothing reports how far startup has got: from rest at
   // startProgress it picks up within half a second, then slows as it nears
   // 95%, which only the reveal passes. The shell is often ready a second or
-  // so after this shows, by when the bar is near 90%.
+  // so after this shows, by when the logo is near 90% full.
   readonly property real fakeProgress: {
     const t = clock.elapsedTime / 0.5
     return startProgress + (0.95 - startProgress) * (1 - (1 + t) * Math.exp(-t))
   }
-  // How far the reveal has filled the rest of the bar.
+  // How far the reveal has filled the rest of the logo.
   property real finish: 0
   readonly property real progress: fakeProgress + (1 - fakeProgress) * finish
   property real coverOpacity: 1
@@ -76,7 +74,7 @@ ShellRoot {
       target: root
       property: "finish"
       to: 1
-      duration: root.barShown ? Style.duration(200) : 0
+      duration: !root.setupPicture ? Style.duration(200) : 0
       easing.type: Easing.OutQuad
     }
 
@@ -160,7 +158,9 @@ ShellRoot {
           fontFamily: Style.font.family
           unit: cover.viewUnit
           ratio: Hyprland.monitorFor(cover.modelData)?.scale ?? 1
-          phase: root.barShown ? "progress" : "splash"
+          phase: "progress"
+          // Already in the middle, unless the splash never got to move it there.
+          lift: root.splashBar === "none" ? 1 : 0
           progress: root.progress
         }
       }

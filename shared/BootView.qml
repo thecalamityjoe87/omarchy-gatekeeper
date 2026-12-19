@@ -1,8 +1,9 @@
 import QtQuick
 
 // What the boot unlock and the loading screen both draw, so that one turns into
-// the other without a jump: Omarchy's square logo, and under it the password
-// field or the progress bar. The sizes are the login screen's, times `unit`.
+// the other without a jump: Omarchy's square logo in the middle, with
+// the password field under it. Once the password is accepted the logo goes blank, and
+// fills with color as things load. The sizes are the login screen's, times `unit`.
 // Only what Qt's software renderer can draw, which is all there is at boot.
 Item {
   id: view
@@ -14,15 +15,26 @@ Item {
   // Screen pixels to one of this item's: sizes are whole ones of those, so that
   // they come out the same under compositors that scale differently.
   property real ratio: 1
-  // splash: the logo only. password: the field. progress: the bar.
+  // splash: the full logo. password: the field under it. checking: the field, waiting
+  // for the answer. progress: the logo filling.
   property string phase: "splash"
   property real progress: 0
+  // 1: the logo and the field are centered together. 0: the logo alone is, where it
+  // moves as it starts to fill.
+  property real lift: 1
+  onPhaseChanged: {
+    settle.stop()
+    if (phase === "progress") settle.start()
+    else lift = 1
+  }
+  NumberAnimation { id: settle; target: view; property: "lift"; to: 0; duration: 500; easing.type: Easing.InOutCubic }
   property string password: ""
   property bool revealed: false
   property bool failed: false
   property string message: ""
   property string layoutLabel: ""
   property string placeholderText: "Enter password"
+  property string checkingText: "Checking…"
   property string failureText: "Wrong password"
 
   signal revealClicked()
@@ -57,17 +69,20 @@ Item {
     unit: view.px(10)
     color: view.accent
     background: view.look.background
+    blank: Qt.tint(view.look.background, Qt.alpha(view.look.foreground, 0.14))
+    fill: view.phase === "progress" ? view.progress : 1
+    ratio: view.ratio
     x: view.snap((view.width - width) / 2)
-    y: view.snap(view.height / 2) - view.px(150)
+    y: view.snap((view.height - height) / 2 - view.lift * (view.px(36) + field.height) / 2)
   }
 
   Rectangle {
     id: field
-    visible: view.phase === "password"
+    visible: view.phase === "password" || view.phase === "checking"
     width: view.px(340)
     height: view.px(48)
     x: view.snap((view.width - width) / 2)
-    y: view.snap(view.height / 2) + view.px(36)
+    y: mark.y + mark.height + view.px(36)
     color: view.panel
 
     Lock {
@@ -88,7 +103,7 @@ Item {
         visible: view.length === 0
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width
-        text: view.placeholderText
+        text: view.phase === "checking" ? view.checkingText : view.placeholderText
         elide: Text.ElideRight
         color: view.dim
         font.pixelSize: view.pt(15)
@@ -147,20 +162,6 @@ Item {
     }
   }
 
-  Rectangle {
-    visible: view.phase === "progress"
-    width: view.px(340)
-    height: view.px(8)
-    x: view.snap((view.width - width) / 2)
-    y: field.y + view.snap((field.height - height) / 2)
-    color: Qt.tint(view.look.background, Qt.alpha(view.look.foreground, 0.1))
-    Rectangle {
-      width: Math.max(1, view.snap(parent.width * view.progress))
-      height: parent.height
-      color: view.accent
-    }
-  }
-
   // A wrong password, or a boot hook's message such as a snapshot restore's.
   Label {
     readonly property bool wrong: view.failed && view.phase === "password"
@@ -175,7 +176,7 @@ Item {
 
   // The layout the password is typed in, while there is another to switch to.
   Rectangle {
-    visible: field.visible && view.layoutLabel.length > 0
+    visible: view.phase === "password" && view.layoutLabel.length > 0
     anchors { right: parent.right; bottom: parent.bottom; margins: view.px(24) }
     width: layoutText.width + view.px(28)
     height: view.px(38)

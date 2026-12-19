@@ -10,7 +10,7 @@ that follow your theme.
 | Screen | What you see |
 | --- | --- |
 | **Boot** | Omarchy's square logo over the password field that unlocks your drive |
-| **Loading** | The same logo, in the same place, over a progress bar |
+| **Loading** | The same logo, filling with color as your desktop loads |
 | **Login** | Your wallpaper, a corner clock, and your picture and password field when you type |
 | **Lock** | The login screen, plus the weather and what's playing |
 

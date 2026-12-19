@@ -7,6 +7,11 @@ Item {
   id: mark
   property color color
   property color background
+  // How much of it is in color, along `trace`; the rest is in `blank`.
+  property real fill: 1
+  property color blank: "transparent"
+  // Screen pixels to one of this item's, for the fill to end on a whole one.
+  property real ratio: 1
   readonly property var mask: [
     "###############", "#......#......#", "#.######...##.#", "#.#.........#.#", "#.#.........#.#",
     "#.#.........#.#", "#.#.........#.#", "###.........#.#", "#.#.........#.#", "#.#.........#.#",
@@ -40,14 +45,49 @@ Item {
   property real unit: 8
   width: 15 * unit
   height: 15 * unit
+
+  // The path Omarchy's installer traces it along (install/provisioning/progress-icon.sh):
+  // from the bottom middle up the left and over to the top, through the inside, then
+  // down the right. Squares of the grid in that order, each with the way it is crossed.
+  readonly property var trace: {
+    const out = [], seen = {}
+    const lines = [[7, 14, 0, 14], [0, 14, 0, 0], [0, 0, 7, 0], [7, 0, 7, 2], [7, 2, 2, 2], [2, 2, 2, 7],
+      [2, 7, 0, 7], [2, 7, 2, 12], [2, 12, 7, 12], [7, 12, 7, 14], [7, 12, 12, 12], [12, 12, 12, 2],
+      [12, 2, 11, 2], [7, 0, 14, 0], [14, 0, 14, 14], [14, 14, 9, 14]]
+    for (const [x1, y1, x2, y2] of lines) {
+      const dx = Math.sign(x2 - x1), dy = Math.sign(y2 - y1)
+      for (let x = x1, y = y1; ; x += dx, y += dy) {
+        if (!seen[[x, y]]) out.push({ x: x, y: y, dx: dx, dy: dy })
+        seen[[x, y]] = true
+        if (x === x2 && y === y2) break
+      }
+    }
+    return out
+  }
+  function snap(size) { return Math.round(size * ratio) / ratio }
+
   Repeater {
-    model: mark.runs
+    model: mark.fill < 1 ? mark.runs : 0
     Rectangle {
       required property var modelData
       x: modelData.x * mark.unit
       y: modelData.y * mark.unit
       width: modelData.w * mark.unit
       height: mark.unit
+      color: mark.blank
+    }
+  }
+  Repeater {
+    model: mark.trace
+    Rectangle {
+      required property var modelData
+      required property int index
+      readonly property real part: mark.snap(mark.unit * Math.max(0, Math.min(1, mark.fill * mark.trace.length - index)))
+      visible: part > 0
+      width: modelData.dx ? part : mark.unit
+      height: modelData.dy ? part : mark.unit
+      x: modelData.x * mark.unit + (modelData.dx < 0 ? mark.unit - part : 0)
+      y: modelData.y * mark.unit + (modelData.dy < 0 ? mark.unit - part : 0)
       color: mark.bands[mark.bandForRow[modelData.y]]
     }
   }

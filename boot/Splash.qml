@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // One screen of the boot unlock: Omarchy's Splash.qml (default/splash/ui), with
 // its window, pointer and keys as they were, and what it draws in BootView.qml.
-// shell.qml and the rest beside it are Omarchy's own files.
+// shell.qml and the rest beside it are Omarchy's own files, but for one line (checking).
 PanelWindow {
   id: window
 
@@ -69,6 +69,21 @@ PanelWindow {
     onMovedChanged: if (moved) window.shell.showPointer()
   }
 
+  // Omarchy's bar runs from Enter on, before the password is known to be right. Here
+  // the field stays until it is. `checking` is the one line that install-hook adds to
+  // Omarchy's shell.qml: whether an attempt is running. A wrong one puts the phase
+  // back to "password".
+  readonly property string phase: shell.phase === "progress" && shell.checking ? "checking" : shell.phase
+  // From nothing at that point to where Omarchy's progress is, before the splash is
+  // stopped: the loading screen goes on from there.
+  property real caughtUp: 0
+  onPhaseChanged: {
+    catchUp.stop()
+    caughtUp = 0
+    if (phase === "progress") catchUp.start()
+  }
+  NumberAnimation { id: catchUp; target: window; property: "caughtUp"; from: 0; to: 1; duration: 1000; easing.type: Easing.InOutQuad }
+
   function reveal(shown, held) {
     password.revealHeld = !!held && shown && field.asking
     password.revealed = shown && field.asking
@@ -86,8 +101,8 @@ PanelWindow {
     fontFamily: themeFont.status === FontLoader.Ready ? themeFont.name : mono.name
     unit: window.pixelScale / window.screen.devicePixelRatio
     ratio: window.screen.devicePixelRatio
-    phase: window.shell.phase
-    progress: window.shell.progress
+    phase: window.phase
+    progress: window.shell.progress * window.caughtUp
     password: window.password.text
     revealed: window.password.revealed
     failed: window.password.failed
